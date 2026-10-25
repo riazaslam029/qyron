@@ -141,3 +141,39 @@ class Incident(Base):
     log_count = Column(Integer, nullable=False, default=0)
     anomaly_score = Column(Float, nullable=False, default=0.0)
     summary = Column(Text, nullable=False)
+    root_cause_hypotheses = Column(JSON, nullable=False, default=list)
+    timeline_events = Column(JSON, nullable=False, default=list)
+    related_log_ids = Column(JSON, nullable=False, default=list)
+    related_anomaly_ids = Column(JSON, nullable=False, default=list)
+    is_synthetic = Column(Boolean, default=False, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    user = relationship("User", back_populates="incidents")
+    notes = relationship("IncidentNote", back_populates="incident", cascade="all, delete-orphan")
+
+
+class IncidentNote(Base):
+    __tablename__ = "incident_notes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    incident_id = Column(Integer, ForeignKey("incidents.id", ondelete="CASCADE"), index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    author_name = Column(String(120), nullable=False)
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    incident = relationship("Incident", back_populates="notes")
+
+
+class AssistantMessage(Base):
+    __tablename__ = "assistant_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    incident_id = Column(Integer, ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True)
+    role = Column(String(20), nullable=False)
+    content = Column(Text, nullable=False)
+    evidence_refs = Column(JSON, nullable=False, default=list)
+    model_used = Column(String(80), nullable=False, default="evidence-engine")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
