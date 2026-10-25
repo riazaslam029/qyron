@@ -96,3 +96,48 @@ class MLRun(Base):
     model_notes = Column(Text, nullable=False, default="")
     is_synthetic = Column(Boolean, default=False, index=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    anomalies = relationship("Anomaly", back_populates="ml_run", cascade="all, delete-orphan")
+
+
+class Anomaly(Base):
+    __tablename__ = "anomalies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    ml_run_id = Column(Integer, ForeignKey("ml_runs.id", ondelete="CASCADE"), index=True, nullable=False)
+    batch_id = Column(Integer, ForeignKey("log_batches.id", ondelete="SET NULL"), nullable=True)
+    window_start = Column(DateTime(timezone=True), index=True, nullable=False)
+    window_end = Column(DateTime(timezone=True), nullable=False)
+    anomaly_score = Column(Float, nullable=False)
+    raw_iforest_score = Column(Float, nullable=False)
+    is_anomaly = Column(Boolean, index=True, nullable=False)
+    severity = Column(String(20), index=True, nullable=False)
+    feature_vector = Column(JSON, nullable=False, default=dict)
+    feature_contributions = Column(JSON, nullable=False, default=list)
+    explanation_summary = Column(Text, nullable=False)
+    confidence_limitations = Column(Text, nullable=False)
+    related_log_ids = Column(JSON, nullable=False, default=list)
+    is_synthetic = Column(Boolean, default=False, index=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    ml_run = relationship("MLRun", back_populates="anomalies")
+
+
+class Incident(Base):
+    __tablename__ = "incidents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    incident_uid = Column(String(32), unique=True, index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    title = Column(String(255), nullable=False)
+    status = Column(String(30), default="New", index=True, nullable=False)
+    severity = Column(String(20), index=True, nullable=False)
+    cluster_id = Column(Integer, nullable=True)
+    primary_service = Column(String(120), nullable=False)
+    error_category = Column(String(120), nullable=False)
+    started_at = Column(DateTime(timezone=True), index=True, nullable=False)
+    ended_at = Column(DateTime(timezone=True), nullable=False)
+    log_count = Column(Integer, nullable=False, default=0)
+    anomaly_score = Column(Float, nullable=False, default=0.0)
+    summary = Column(Text, nullable=False)
