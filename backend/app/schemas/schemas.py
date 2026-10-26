@@ -208,3 +208,73 @@ class IncidentDetailOut(IncidentOut):
 # --- Dashboard ---
 class TimeSeriesPoint(BaseModel):
     bucket: str
+    total: int
+    errors: int
+    warnings: int
+    anomalies: int
+
+
+class DistributionItem(BaseModel):
+    name: str
+    count: int
+
+
+class DashboardOverview(BaseModel):
+    total_logs: int
+    error_count: int
+    warning_count: int
+    detected_anomalies: int
+    active_incidents: int
+    health_score: int
+    health_status: Literal["Healthy", "Degraded", "Critical", "No Data"]
+    synthetic_logs_count: int
+    real_logs_count: int
+    activity_over_time: List[TimeSeriesPoint]
+    error_distribution: List[DistributionItem]
+    severity_distribution: List[DistributionItem]
+    recent_incidents: List[IncidentOut]
+
+
+# --- Assistant ---
+class AssistantQueryRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=2000)
+    incident_id: Optional[int] = None
+
+
+class AssistantMessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    incident_id: Optional[int] = None
+    role: str
+    content: str
+    evidence_refs: List[Dict[str, Any]]
+    model_used: str
+    created_at: datetime
+
+
+# --- Demo & Settings ---
+class DemoLoadRequest(BaseModel):
+    scenario: Literal[
+        "all",
+        "normal",
+        "db_errors",
+        "auth_failures",
+        "api_latency",
+        "app_exceptions",
+    ] = "all"
+
+
+class SettingsOut(BaseModel):
+    sensitivity: float
+    window_minutes: int
+    gemini_configured: bool
+    gemini_model: str
+    max_upload_size_mb: int
+    database_dialect: str
+
+
+class SettingsUpdate(BaseModel):
+    sensitivity: Optional[float] = Field(default=None, ge=0.01, le=0.45)
+    window_minutes: Optional[int] = Field(default=None, ge=1, le=60)
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
