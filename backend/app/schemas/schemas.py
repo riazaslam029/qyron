@@ -110,3 +110,101 @@ class FeatureContribution(BaseModel):
 class AnomalyOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: int
+    ml_run_id: int
+    batch_id: Optional[int] = None
+    window_start: datetime
+    window_end: datetime
+    anomaly_score: float
+    raw_iforest_score: float
+    is_anomaly: bool
+    severity: str
+    feature_vector: Dict[str, float]
+    feature_contributions: List[Dict[str, Any]]
+    explanation_summary: str
+    confidence_limitations: str
+    related_log_ids: List[int]
+    is_synthetic: bool
+    created_at: datetime
+    sample_logs: List[LogEntryOut] = []
+
+
+class MLRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    batch_id: Optional[int] = None
+    algorithm: str
+    contamination: float
+    window_minutes: int
+    total_windows: int
+    anomalous_windows: int
+    feature_names: List[str]
+    baseline_stats: Dict[str, Any]
+    evaluation_metrics: Optional[Dict[str, Any]] = None
+    model_notes: str
+    is_synthetic: bool
+    created_at: datetime
+
+
+class MLAnalyzeResponse(BaseModel):
+    run: MLRunOut
+    anomalies_detected: int
+    incidents_created: int
+
+
+# --- Incidents ---
+class IncidentNoteCreate(BaseModel):
+    content: str = Field(..., min_length=2, max_length=2000)
+
+
+class IncidentNoteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    incident_id: int
+    author_name: str
+    content: str
+    created_at: datetime
+
+
+class IncidentUpdate(BaseModel):
+    status: Optional[Literal["New", "Investigating", "Resolved", "False Positive"]] = None
+    severity: Optional[Literal["Low", "Medium", "High", "Critical"]] = None
+    title: Optional[str] = Field(default=None, min_length=3, max_length=255)
+
+
+class IncidentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    incident_uid: str
+    title: str
+    status: str
+    severity: str
+    cluster_id: Optional[int] = None
+    primary_service: str
+    error_category: str
+    started_at: datetime
+    ended_at: datetime
+    log_count: int
+    anomaly_score: float
+    summary: str
+    root_cause_hypotheses: List[Dict[str, Any]]
+    timeline_events: List[Dict[str, Any]]
+    related_log_ids: List[int]
+    related_anomaly_ids: List[int]
+    is_synthetic: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class IncidentDetailOut(IncidentOut):
+    notes: List[IncidentNoteOut] = []
+    related_logs: List[LogEntryOut] = []
+    related_anomalies: List[AnomalyOut] = []
+
+
+# --- Dashboard ---
+class TimeSeriesPoint(BaseModel):
+    bucket: str
