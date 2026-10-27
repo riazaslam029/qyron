@@ -124,3 +124,119 @@ def categorize_error(level: str, message: str, status_code: Optional[int] = None
         return "Authentication"
     if level in ("ERROR", "CRITICAL"):
         return "Application Exception"
+    if level == "WARN":
+        return "Warning/Degradation"
+    return "Normal/Operational"
+
+
+def templatize_message(message: str) -> str:
+    tmpl = UUID_RE.sub("<UUID>", message)
+    tmpl = IP_REGEX.sub("<IP>", tmpl)
+    tmpl = HEX_RE.sub("<HEX>", tmpl)
+    tmpl = NUM_RE.sub("<NUM>", tmpl)
+    return re.sub(r"\s+", " ", tmpl).strip()[:500]
+
+
+def parse_timestamp(value: Any) -> Optional[datetime]:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            # Handle ms vs seconds epoch
+            ts = value / 1000.0 if value > 1e12 else float(value)
+            return datetime.fromtimestamp(ts, tz=timezone.utc)
+        except Exception:
+            return None
+
+    text = str(value).strip()
+    if not text:
+        return None
+
+    cleaned = text.replace(",", ".")
+    if cleaned.endswith("Z"):
+        cleaned = cleaned[:-1] + "+00:00"
+
+    try:
+        dt = datetime.fromisoformat(cleaned)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except ValueError:
+        pass
+
+    formats = [
+        "%Y-%m-%d %H:%M:%S.%f",
+        "%Y-%m-%d %H:%M:%S",
+        "%d/%b/%Y:%H:%M:%S %z",
+        "%d/%b/%Y:%H:%M:%S",
+        "%Y/%m/%d %H:%M:%S",
+        "%b %d %H:%M:%S",
+    ]
+    for fmt in formats:
+        try:
+            dt = datetime.strptime(text, fmt)
+            if dt.year == 1900:
+                dt = dt.replace(year=datetime.now(timezone.utc).year)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc)
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_bool(val: Any) -> Optional[bool]:
+    if val is None or val == "":
+        return None
+    if isinstance(val, bool):
+        return val
+    s = str(val).strip().lower()
+    if s in ("1", "true", "yes", "anomaly"):
+        return True
+    if s in ("0", "false", "no", "normal"):
+        return False
+    return None
+
+
+def _extract_metrics_from_text(message: str) -> Tuple[Optional[float], Optional[int], Optional[str]]:
+    latency_ms = None
+    lat_match = LATENCY_REGEX.search(message)
+    if lat_match:
+        val = float(lat_match.group(1))
+        unit = (lat_match.group(2) or "ms").lower()
+        latency_ms = val * 1000.0 if unit == "s" else val
+
+    status_code = None
+    st_match = STATUS_REGEX.search(message)
+    if st_match:
+        raw_st = st_match.group(1) or st_match.group(2)
+        if raw_st:
+            status_code = int(raw_st)
+
+    ip_match = IP_REGEX.search(message)
+    ip_addr = ip_match.group(1) if ip_match else None
+    return latency_ms, status_code, ip_addr
+
+
+def _build_row(
+    ts: datetime,
+    level: str,
+    service: str,
+    message: str,
+    raw_line: str,
+    seen_fingerprints: set,
+    latency_ms: Optional[float] = None,
+    status_code: Optional[int] = None,
+    ip_address: Optional[str] = None,
+    ground_truth: Optional[bool] = None,
+) -> ParsedLogRow:
+    msg_clean = message.strip() or raw_line.strip()
+    inferred_lat, inferred_status, inferred_ip = _extract_metrics_from_text(msg_clean)
+    final_latency = latency_ms if latency_ms is not None else inferred_lat
+    final_status = status_code if status_code is not None else inferred_status
+    final_ip = ip_address or inferred_ip
+
+    norm_level = normalize_level(level, final_status, msg_clean)
+    category = categorize_error(norm_level, msg_clean, final_status, final_latency)
+    template = templatize_message(msg_clean)
+
