@@ -240,3 +240,115 @@ def _build_row(
     category = categorize_error(norm_level, msg_clean, final_status, final_latency)
     template = templatize_message(msg_clean)
 
+    fp_input = f"{ts.isoformat()}|{norm_level}|{service}|{template}"
+    fingerprint = hashlib.sha256(fp_input.encode("utf-8")).hexdigest()[:32]
+    is_dup = fingerprint in seen_fingerprints
+    seen_fingerprints.add(fingerprint)
+
+    return ParsedLogRow(
+        timestamp=ts,
+        level=norm_level,
+        service=service.strip() or "application",
+        error_category=category,
+        message=msg_clean[:4000],
+        message_template=template,
+        fingerprint=fingerprint,
+        is_duplicate=is_dup,
+        latency_ms=final_latency,
+        status_code=final_status,
+        ip_address=final_ip,
+        raw_line=raw_line[:4000],
+        ground_truth_anomaly=ground_truth,
+    )
+
+
+def _parse_record_dict(rec: Dict[str, Any], raw_line: str, seen: set, warnings: List[str], idx: int) -> Optional[ParsedLogRow]:
+    lowered = {str(k).strip().lower(): v for k, v in rec.items() if k is not None}
+    ts_raw = (
+        lowered.get("timestamp")
+        or lowered.get("time")
+        or lowered.get("ts")
+        or lowered.get("@timestamp")
+        or lowered.get("date")
+        or lowered.get("datetime")
+    )
+    ts = parse_timestamp(ts_raw)
+    if ts is None:
+        if len(warnings) < 20:
+            warnings.append(f"Record {idx}: Missing or unparseable timestamp '{ts_raw}'.")
+        return None
+
+    msg = str(
+        lowered.get("message")
+        or lowered.get("msg")
+        or lowered.get("log")
+        or lowered.get("error")
+        or lowered.get("event")
+        or ""
+    ).strip()
+    if not msg:
+        msg = json.dumps(rec, default=str)
+
+    level = str(lowered.get("level") or lowered.get("severity") or lowered.get("log_level") or "")
+    service = str(lowered.get("service") or lowered.get("component") or lowered.get("app") or lowered.get("logger") or "application")
+
+    lat_val = lowered.get("latency_ms") or lowered.get("latency") or lowered.get("duration_ms")
+    latency_ms = None
+    if lat_val not in (None, ""):
+        try:
+            latency_ms = float(lat_val)
+        except ValueError:
+            pass
+
+    st_val = lowered.get("status_code") or lowered.get("status")
+    status_code = None
+    if st_val not in (None, ""):
+        try:
+            status_code = int(st_val)
+        except ValueError:
+            pass
+
+    ip_address = lowered.get("ip_address") or lowered.get("ip") or lowered.get("client_ip")
+    gt = _parse_bool(lowered.get("is_anomaly") if "is_anomaly" in lowered else lowered.get("ground_truth"))
+
+    return _build_row(
+        ts=ts,
+        level=level,
+        service=service,
+        message=msg,
+        raw_line=raw_line,
+        seen_fingerprints=seen,
+        latency_ms=latency_ms,
+        status_code=status_code,
+        ip_address=str(ip_address) if ip_address else None,
+        ground_truth=gt,
+    )
+
+
+def _parse_text_line(line: str, seen: set, warnings: List[str], line_no: int) -> Optional[ParsedLogRow]:
+    stripped = line.strip()
+    if not stripped:
+        return None
+
+    # JSON line inside .txt/.log
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            obj = json.loads(stripped)
+            if isinstance(obj, dict):
+                return _parse_record_dict(obj, stripped, seen, warnings, line_no)
+        except json.JSONDecodeError:
+            pass
+
+    # Apache/Nginx combined log
+    ap_match = APACHE_REGEX.match(stripped)
+    if ap_match:
+        ts = parse_timestamp(ap_match.group("ts"))
+        if ts:
+            status = int(ap_match.group("status"))
+            lat = float(ap_match.group("latency")) if ap_match.group("latency") else None
+            msg = f"{ap_match.group('method')} {ap_match.group('path')} status={status}"
+            if lat is not None:
+                msg += f" latency={lat}ms"
+            return _build_row(
+                ts=ts,
+                level="",
