@@ -1,0 +1,13 @@
+timestamp,level,service,status_code,latency_ms,ip_address,message,is_anomaly
+2026-04-10T11:00:05Z,INFO,auth-service,200,22.1,10.0.3.11,User login succeeded,0
+2026-04-10T11:05:12Z,INFO,auth-service,200,19.8,10.0.3.14,Token refreshed,0
+2026-04-10T11:10:19Z,INFO,auth-service,200,25.0,10.0.3.18,User login succeeded,0
+2026-04-10T11:15:02Z,ERROR,auth-service,401,45.2,185.220.101.42,Invalid password attempt for admin@corp.io,1
+2026-04-10T11:15:08Z,ERROR,auth-service,401,48.1,185.220.101.42,Invalid password attempt for admin@corp.io,1
+2026-04-10T11:15:14Z,ERROR,auth-service,401,41.9,185.220.101.42,Invalid password attempt for root@corp.io,1
+2026-04-10T11:15:21Z,ERROR,auth-service,401,44.0,185.220.101.42,Invalid password attempt for ops@corp.io,1
+2026-04-10T11:15:27Z,CRITICAL,auth-service,403,52.3,185.220.101.42,Brute-force threshold exceeded; IP temporarily blocked,1
+2026-04-10T11:20:09Z,INFO,auth-service,200,21.4,10.0.3.20,User login succeeded,0
+2026-04-10T11:25:15Z,INFO,auth-service,200,23.6,10.0.3.11,Token refreshed,0
+2026-04-10T11:30:22Z,INFO,auth-service,200,20.2,10.0.3.19,User login succeeded,0
+2026-04-10T11:35:40Z,INFO,auth-service,200,24.5,10.0.3.12,User login succeeded,0
