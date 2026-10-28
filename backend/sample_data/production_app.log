@@ -1,0 +1,16 @@
+2026-04-10T09:00:05Z INFO [api-gateway] GET /api/v1/health status=200 latency=12.4ms
+2026-04-10T09:01:12Z INFO [auth-service] Session validated user_id=1042 status=200 latency=24.1ms
+2026-04-10T09:02:18Z INFO [order-service] Created order ORD-4401 status=201 latency=68.5ms
+2026-04-10T09:03:45Z INFO [search-api] Query index executed status=200 latency=42.0ms
+2026-04-10T09:05:10Z INFO [api-gateway] GET /api/v1/catalog status=200 latency=31.2ms
+2026-04-10T09:07:22Z DEBUG [billing-worker] Scheduled invoice batch idle
+2026-04-10T09:10:04Z INFO [order-service] Order ORD-4402 confirmed status=200 latency=54.3ms
+2026-04-10T09:15:11Z WARN [order-service] PostgreSQL pool utilization at 84% latency=410.0ms
+2026-04-10T09:15:18Z ERROR [order-service] PostgreSQL connection pool exhausted: timeout after 5000ms status=503 latency=5002.1ms
+2026-04-10T09:15:24Z ERROR [order-service] PostgreSQL connection pool exhausted: timeout after 5000ms status=503 latency=5008.4ms
+2026-04-10T09:15:31Z CRITICAL [order-service] Failed transaction rollback: SQLAlchemy pool timeout status=500 latency=5012.0ms
+2026-04-10T09:15:40Z ERROR [order-service] PostgreSQL connection pool exhausted: timeout after 5000ms status=503 latency=5005.0ms
+2026-04-10T09:15:49Z ERROR [order-service] PostgreSQL connection pool exhausted: timeout after 5000ms status=503 latency=5010.2ms
+2026-04-10T09:20:05Z INFO [order-service] Connection pool recovered active=8/50 latency=48.2ms
+2026-04-10T09:25:19Z INFO [api-gateway] GET /api/v1/orders status=200 latency=29.7ms
+2026-04-10T09:30:44Z INFO [search-api] Cache hit for query=observability status=200 latency=11.8ms
