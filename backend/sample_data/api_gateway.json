@@ -1,0 +1,11 @@
+[
+  {"timestamp": "2026-04-10T10:00:02Z", "level": "INFO", "service": "api-gateway", "status_code": 200, "latency_ms": 28.4, "ip": "10.0.1.12", "message": "GET /v1/users/profile completed"},
+  {"timestamp": "2026-04-10T10:05:14Z", "level": "INFO", "service": "api-gateway", "status_code": 200, "latency_ms": 34.0, "ip": "10.0.1.15", "message": "POST /v1/events ingested"},
+  {"timestamp": "2026-04-10T10:10:09Z", "level": "INFO", "service": "search-api", "status_code": 200, "latency_ms": 49.2, "ip": "10.0.1.19", "message": "GET /v1/search?term=errors"},
+  {"timestamp": "2026-04-10T10:15:30Z", "level": "WARN", "service": "search-api", "status_code": 200, "latency_ms": 1820.5, "ip": "10.0.1.22", "message": "Slow downstream query response"},
+  {"timestamp": "2026-04-10T10:15:42Z", "level": "ERROR", "service": "search-api", "status_code": 504, "latency_ms": 4120.0, "ip": "10.0.1.22", "message": "Upstream vector-index gateway timeout"},
+  {"timestamp": "2026-04-10T10:15:51Z", "level": "ERROR", "service": "search-api", "status_code": 504, "latency_ms": 4290.8, "ip": "10.0.1.24", "message": "Upstream vector-index gateway timeout"},
+  {"timestamp": "2026-04-10T10:16:04Z", "level": "WARN", "service": "search-api", "status_code": 200, "latency_ms": 2150.3, "ip": "10.0.1.25", "message": "Slow downstream query response"},
+  {"timestamp": "2026-04-10T10:20:11Z", "level": "INFO", "service": "api-gateway", "status_code": 200, "latency_ms": 31.1, "ip": "10.0.1.12", "message": "GET /v1/users/profile completed"},
+  {"timestamp": "2026-04-10T10:25:18Z", "level": "INFO", "service": "api-gateway", "status_code": 200, "latency_ms": 27.6, "ip": "10.0.1.18", "message": "GET /v1/health ok"}
+]
