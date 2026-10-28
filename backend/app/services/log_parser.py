@@ -352,3 +352,155 @@ def _parse_text_line(line: str, seen: set, warnings: List[str], line_no: int) ->
             return _build_row(
                 ts=ts,
                 level="",
+                service="api-gateway",
+                message=msg,
+                raw_line=stripped,
+                seen_fingerprints=seen,
+                latency_ms=lat,
+                status_code=status,
+                ip_address=ap_match.group("ip"),
+            )
+
+    # Generic timestamped log line
+    ts = None
+    remainder = stripped
+    for pattern in TIMESTAMP_PATTERNS:
+        m = pattern.search(stripped)
+        if m:
+            ts = parse_timestamp(m.group("ts"))
+            if ts:
+                remainder = (stripped[: m.start()] + " " + stripped[m.end() :]).strip()
+                break
+
+    if ts is None:
+        if len(warnings) < 20:
+            warnings.append(f"Line {line_no}: Could not extract a valid timestamp.")
+        return None
+
+    level_raw = ""
+    lvl_match = LEVEL_REGEX.search(remainder)
+    if lvl_match:
+        level_raw = lvl_match.group(1)
+        remainder = (remainder[: lvl_match.start()] + " " + remainder[lvl_match.end() :]).strip()
+
+    service = "application"
+    svc_kv = SERVICE_KV_REGEX.search(remainder)
+    if svc_kv:
+        service = svc_kv.group(1)
+    else:
+        svc_br = SERVICE_BRACKET_REGEX.search(remainder)
+        if svc_br:
+            candidate = svc_br.group(1)
+            if candidate.upper() not in LEVEL_MAP:
+                service = candidate
+                remainder = remainder.replace(svc_br.group(0), "", 1).strip()
+
+    message = remainder.lstrip(":-| ").strip() or stripped
+    return _build_row(
+        ts=ts,
+        level=level_raw,
+        service=service,
+        message=message,
+        raw_line=stripped,
+        seen_fingerprints=seen,
+    )
+
+
+def parse_log_content(content_bytes: bytes, file_format: str) -> ParseResult:
+    try:
+        text = content_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        text = content_bytes.decode("latin-1", errors="replace")
+
+    result = ParseResult()
+    seen_fingerprints: set = set()
+    fmt = file_format.lower().lstrip(".")
+
+    if fmt == "csv":
+        reader = csv.DictReader(io.StringIO(text))
+        if not reader.fieldnames:
+            result.validation_warnings.append("CSV file has no header row.")
+            return result
+        for idx, row in enumerate(reader, start=2):
+            result.total_lines += 1
+            raw = ",".join(f"{k}={v}" for k, v in row.items())
+            parsed = _parse_record_dict(row, raw, seen_fingerprints, result.validation_warnings, idx)
+            if parsed:
+                result.entries.append(parsed)
+                result.parsed_count += 1
+                if parsed.is_duplicate:
+                    result.duplicate_count += 1
+            else:
+                result.error_lines_count += 1
+
+    elif fmt in ("json", "jsonl"):
+        stripped = text.strip()
+        if fmt == "json" and stripped.startswith("["):
+            try:
+                data = json.loads(stripped)
+                if not isinstance(data, list):
+                    result.validation_warnings.append("JSON root must be an array of log objects.")
+                    return result
+                for idx, item in enumerate(data, start=1):
+                    result.total_lines += 1
+                    if not isinstance(item, dict):
+                        result.error_lines_count += 1
+                        if len(result.validation_warnings) < 20:
+                            result.validation_warnings.append(f"Item {idx}: Expected JSON object.")
+                        continue
+                    parsed = _parse_record_dict(
+                        item, json.dumps(item, default=str), seen_fingerprints, result.validation_warnings, idx
+                    )
+                    if parsed:
+                        result.entries.append(parsed)
+                        result.parsed_count += 1
+                        if parsed.is_duplicate:
+                            result.duplicate_count += 1
+                    else:
+                        result.error_lines_count += 1
+            except json.JSONDecodeError as exc:
+                result.validation_warnings.append(f"Invalid JSON syntax: {exc.msg} at line {exc.lineno}.")
+                return result
+        else:
+            # JSONL or object-per-line
+            for idx, line in enumerate(text.splitlines(), start=1):
+                if not line.strip():
+                    continue
+                result.total_lines += 1
+                try:
+                    obj = json.loads(line)
+                    if not isinstance(obj, dict):
+                        raise ValueError("Not a JSON object")
+                    parsed = _parse_record_dict(obj, line, seen_fingerprints, result.validation_warnings, idx)
+                    if parsed:
+                        result.entries.append(parsed)
+                        result.parsed_count += 1
+                        if parsed.is_duplicate:
+                            result.duplicate_count += 1
+                    else:
+                        result.error_lines_count += 1
+                except Exception:
+                    result.error_lines_count += 1
+                    if len(result.validation_warnings) < 20:
+                        result.validation_warnings.append(f"Line {idx}: Malformed JSON log entry.")
+
+    else:
+        for idx, line in enumerate(text.splitlines(), start=1):
+            if not line.strip():
+                continue
+            result.total_lines += 1
+            parsed = _parse_text_line(line, seen_fingerprints, result.validation_warnings, idx)
+            if parsed:
+                result.entries.append(parsed)
+                result.parsed_count += 1
+                if parsed.is_duplicate:
+                    result.duplicate_count += 1
+            else:
+                result.error_lines_count += 1
+
+    if result.error_lines_count > 20:
+        result.validation_warnings.append(
+            f"...and {result.error_lines_count - 20} additional malformed lines were skipped."
+        )
+
+    return result
