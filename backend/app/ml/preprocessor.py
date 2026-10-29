@@ -118,3 +118,55 @@ def build_window_features(logs: list, window_minutes: int = 5) -> Optional[Windo
         n = len(grp)
         levels = grp["level"].value_counts().to_dict()
         err_cnt = int(levels.get("ERROR", 0) + levels.get("CRITICAL", 0))
+        warn_cnt = int(levels.get("WARN", 0))
+        info_cnt = int(levels.get("INFO", 0) + levels.get("DEBUG", 0))
+
+        tmpl_counts = grp["template"].value_counts()
+        unique_templates = len(tmpl_counts)
+        repeat_max = int(tmpl_counts.max()) if not tmpl_counts.empty else 0
+
+        diffs = grp["timestamp"].diff().dt.total_seconds().dropna()
+        mean_interarrival = float(diffs.mean()) if not diffs.empty else float(delta.total_seconds())
+
+        latencies = grp["latency_ms"].dropna().astype(float)
+        p95_lat = float(np.percentile(latencies, 95)) if not latencies.empty else 0.0
+
+        entropy = _shannon_entropy([info_cnt, warn_cnt, err_cnt])
+
+        feature_rows.append(
+            {
+                "log_count": float(n),
+                "error_count": float(err_cnt),
+                "warn_count": float(warn_cnt),
+                "error_rate": float(round(err_cnt / max(n, 1), 4)),
+                "warn_rate": float(round(warn_cnt / max(n, 1), 4)),
+                "unique_template_ratio": float(round(unique_templates / max(n, 1), 4)),
+                "repeat_pattern_max": float(repeat_max),
+                "mean_interarrival_sec": float(round(mean_interarrival, 3)),
+                "p95_latency_ms": float(round(p95_lat, 2)),
+                "severity_entropy": entropy,
+            }
+        )
+        ws = bucket_ts.to_pydatetime()
+        if ws.tzinfo is None:
+            ws = ws.replace(tzinfo=timezone.utc)
+        window_starts.append(ws)
+        window_ends.append(ws + delta)
+        window_log_ids.append([int(x) for x in grp["id"].tolist()])
+
+        gt_vals = grp["ground_truth"].dropna()
+        if gt_vals.empty:
+            window_gt.append(None)
+        else:
+            window_gt.append(bool(gt_vals.astype(bool).any()))
+
+    df_features = pd.DataFrame(feature_rows, columns=FEATURE_NAMES).fillna(0.0)
+    return WindowDataset(
+        df_features=df_features,
+        window_starts=window_starts,
+        window_ends=window_ends,
+        window_log_ids=window_log_ids,
+        window_ground_truth=window_gt,
+        effective_window_minutes=effective_minutes,
+        adaptation_note=adaptation_note,
+    )
