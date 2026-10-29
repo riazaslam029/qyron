@@ -66,3 +66,55 @@ def build_window_features(logs: list, window_minutes: int = 5) -> Optional[Windo
     rows = []
     for entry in logs:
         ts = entry.timestamp
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        rows.append(
+            {
+                "id": entry.id,
+                "timestamp": ts,
+                "level": entry.level,
+                "template": entry.message_template,
+                "latency_ms": entry.latency_ms,
+                "ground_truth": entry.ground_truth_anomaly,
+            }
+        )
+
+    df = pd.DataFrame(rows).sort_values("timestamp").reset_index(drop=True)
+    min_ts = df["timestamp"].min()
+    max_ts = df["timestamp"].max()
+    span_seconds = max((max_ts - min_ts).total_seconds(), 1.0)
+
+    effective_minutes = max(1, int(window_minutes))
+    adaptation_note = ""
+    estimated_windows = span_seconds / (effective_minutes * 60.0)
+    if estimated_windows < 6 and span_seconds >= 120:
+        effective_minutes = 1
+        adaptation_note = (
+            f"Adjusted time window from {window_minutes}m to 1m because the dataset span "
+            f"({span_seconds / 60:.1f}m) produced fewer than 6 windows."
+        )
+
+    freq = f"{effective_minutes}min"
+    if span_seconds < 120:
+        # Sub-minute grouping for very compact datasets
+        bucket_sec = max(10, int(span_seconds / 8))
+        freq = f"{bucket_sec}s"
+        adaptation_note = (
+            f"Used {bucket_sec}s micro-windows because total log span is {span_seconds:.0f}s."
+        )
+
+    df["bucket"] = df["timestamp"].dt.floor(freq)
+    grouped = df.groupby("bucket", sort=True)
+
+    feature_rows: List[Dict[str, float]] = []
+    window_starts: List[datetime] = []
+    window_ends: List[datetime] = []
+    window_log_ids: List[List[int]] = []
+    window_gt: List[Optional[bool]] = []
+
+    delta = timedelta(minutes=effective_minutes) if freq.endswith("min") else timedelta(seconds=int(freq[:-1]))
+
+    for bucket_ts, grp in grouped:
+        n = len(grp)
+        levels = grp["level"].value_counts().to_dict()
+        err_cnt = int(levels.get("ERROR", 0) + levels.get("CRITICAL", 0))
