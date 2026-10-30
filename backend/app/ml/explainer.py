@@ -75,3 +75,37 @@ def explain_window_anomaly(
             driver_phrases.append(
                 f"{d['label']} reached {d['current_value'] * 100:.1f}% (baseline median {d['baseline_median'] * 100:.1f}%, z={d['z_score']:+.1f}σ)"
             )
+        else:
+            driver_phrases.append(
+                f"{d['label']} at {d['current_value']:.2f} vs baseline avg {d['baseline_mean']:.2f} (z={d['z_score']:+.1f}σ)"
+            )
+
+    if is_anomaly:
+        summary = (
+            f"Isolation Forest flagged this window (risk score {anomaly_score:.2f}/1.00) because "
+            + "; ".join(driver_phrases)
+            + "."
+        )
+    else:
+        summary = (
+            f"Window remained within normal baseline bounds (risk score {anomaly_score:.2f}/1.00). "
+            + (f"Primary variation: {driver_phrases[0]}." if driver_phrases else "")
+        )
+
+    # Honest confidence & limitations
+    limitations = []
+    if total_windows < 15:
+        limitations.append(
+            f"Limited baseline sample size ({total_windows} time windows); statistical variance estimates may be noisy."
+        )
+    if len(window_logs) < 5:
+        limitations.append("Small event volume in this window can amplify rate-based ratios.")
+    limitations.append(
+        "Unsupervised anomaly detection measures statistical deviation from observed logs—not confirmed outage or root cause."
+    )
+
+    return {
+        "feature_contributions": contributions,
+        "explanation_summary": summary,
+        "confidence_limitations": " ".join(limitations),
+    }
