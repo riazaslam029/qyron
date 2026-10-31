@@ -36,3 +36,29 @@ def cluster_anomalous_logs(logs: list) -> Dict[int, list]:
     ts_arr = np.array(timestamps, dtype=float)
     ts_span = max(float(np.max(ts_arr) - np.min(ts_arr)), 1.0)
     # Weight temporal separation gently (0.6 scale) relative to unit-norm TF-IDF vectors
+    ts_scaled = ((ts_arr - np.min(ts_arr)) / ts_span).reshape(-1, 1) * 0.6
+
+    combined = np.hstack([tfidf_matrix, ts_scaled])
+
+    clustering = DBSCAN(eps=0.72, min_samples=2, metric="euclidean")
+    labels = clustering.fit_predict(combined)
+
+    clusters: Dict[int, list] = defaultdict(list)
+    noise_groups: Dict[tuple, list] = defaultdict(list)
+
+    for idx, label in enumerate(labels):
+        if label == -1:
+            log = logs[idx]
+            noise_groups[(log.service, log.error_category)].append(log)
+        else:
+            clusters[int(label)].append(logs[idx])
+
+    next_id = (max(clusters.keys()) + 1) if clusters else 0
+    for _, grp_logs in noise_groups.items():
+        # Only turn noise points into standalone clusters if they contain ERROR/CRITICAL or >= 2 events
+        has_severe = any(l.level in ("ERROR", "CRITICAL") for l in grp_logs)
+        if has_severe or len(grp_logs) >= 2:
+            clusters[next_id] = grp_logs
+            next_id += 1
+
+    return dict(clusters)
