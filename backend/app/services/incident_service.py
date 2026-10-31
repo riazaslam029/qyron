@@ -125,3 +125,159 @@ def execute_ml_pipeline(
     if batch_id is not None:
         query = query.filter(LogEntry.batch_id == batch_id)
     logs = query.order_by(LogEntry.timestamp.asc()).all()
+
+    if not logs:
+        return {"run": None, "anomalies_detected": 0, "incidents_created": 0}
+
+    is_synth_run = all(l.is_synthetic for l in logs)
+    dataset = build_window_features(logs, window_minutes=window_minutes)
+    if dataset is None:
+        return {"run": None, "anomalies_detected": 0, "incidents_created": 0}
+
+    logs_by_id = {l.id: l for l in logs}
+    detection = run_isolation_forest(dataset, logs_by_id, contamination=contamination)
+
+    ml_run = MLRun(
+        user_id=user_id,
+        batch_id=batch_id,
+        algorithm="IsolationForest (n_estimators=200)",
+        contamination=contamination,
+        window_minutes=dataset.effective_window_minutes,
+        total_windows=detection.total_windows,
+        anomalous_windows=detection.anomalous_count,
+        feature_names=FEATURE_NAMES,
+        baseline_stats=detection.baseline_stats,
+        evaluation_metrics=detection.evaluation_metrics,
+        model_notes=detection.model_notes,
+        is_synthetic=is_synth_run,
+    )
+    db.add(ml_run)
+    db.flush()
+
+    created_anomalies: List[Anomaly] = []
+    anomalous_log_ids: set = set()
+
+    for w in detection.window_results:
+        anom = Anomaly(
+            user_id=user_id,
+            ml_run_id=ml_run.id,
+            batch_id=batch_id,
+            window_start=w["window_start"],
+            window_end=w["window_end"],
+            anomaly_score=w["anomaly_score"],
+            raw_iforest_score=w["raw_iforest_score"],
+            is_anomaly=w["is_anomaly"],
+            severity=w["severity"],
+            feature_vector=w["feature_vector"],
+            feature_contributions=w["feature_contributions"],
+            explanation_summary=w["explanation_summary"],
+            confidence_limitations=w["confidence_limitations"],
+            related_log_ids=w["related_log_ids"],
+            is_synthetic=is_synth_run,
+        )
+        db.add(anom)
+        db.flush()
+        created_anomalies.append(anom)
+        if anom.is_anomaly:
+            for lid in w["related_log_ids"]:
+                entry = logs_by_id.get(lid)
+                if entry and (
+                    entry.level in ("ERROR", "CRITICAL", "WARN")
+                    or (entry.latency_ms is not None and entry.latency_ms >= 800)
+                ):
+                    anomalous_log_ids.add(lid)
+
+    # Also ensure severe errors in single-window or tight bursts get clustered if anomalous windows exist
+    target_logs = [logs_by_id[lid] for lid in sorted(anomalous_log_ids) if lid in logs_by_id]
+    clusters = cluster_anomalous_logs(target_logs)
+
+    incidents_created = 0
+    for cluster_id, cluster_logs in clusters.items():
+        if not cluster_logs:
+            continue
+        cluster_logs.sort(key=lambda x: x.timestamp)
+        started_at = cluster_logs[0].timestamp
+        ended_at = cluster_logs[-1].timestamp
+        primary_service = Counter(l.service for l in cluster_logs).most_common(1)[0][0]
+        primary_category = Counter(
+            l.error_category for l in cluster_logs if l.error_category != "Normal/Operational"
+        )
+        category = primary_category.most_common(1)[0][0] if primary_category else cluster_logs[0].error_category
+
+        cluster_log_id_set = {l.id for l in cluster_logs}
+        matching_anoms = [
+            a for a in created_anomalies
+            if a.is_anomaly and any(lid in cluster_log_id_set for lid in a.related_log_ids)
+        ]
+        max_score = max((a.anomaly_score for a in matching_anoms), default=0.55)
+        severity = _determine_incident_severity(cluster_logs, max_score)
+
+        top_template = Counter(l.message_template for l in cluster_logs).most_common(1)[0][0]
+        title = f"[{primary_service}] {category}: {top_template[:90]}"
+
+        timeline = [
+            {
+                "timestamp": started_at.isoformat(),
+                "event": f"First anomalous event observed in {primary_service}",
+                "log_id": cluster_logs[0].id,
+                "level": cluster_logs[0].level,
+            }
+        ]
+        if len(cluster_logs) > 2:
+            mid = cluster_logs[len(cluster_logs) // 2]
+            timeline.append(
+                {
+                    "timestamp": mid.timestamp.isoformat(),
+                    "event": f"Sustained {category} activity ({len(cluster_logs)} events clustered)",
+                    "log_id": mid.id,
+                    "level": mid.level,
+                }
+            )
+        if len(cluster_logs) > 1:
+            timeline.append(
+                {
+                    "timestamp": ended_at.isoformat(),
+                    "event": f"Latest related event recorded ({cluster_logs[-1].level})",
+                    "log_id": cluster_logs[-1].id,
+                    "level": cluster_logs[-1].level,
+                }
+            )
+
+        hypotheses = _build_hypotheses(category, primary_service, cluster_logs, matching_anoms)
+        summary = (
+            f"Grouped {len(cluster_logs)} related log entries in '{primary_service}' ({category}) "
+            f"between {started_at.strftime('%Y-%m-%d %H:%M:%S')} and {ended_at.strftime('%H:%M:%S')} UTC. "
+            f"Peak anomaly risk score: {max_score:.2f}."
+        )
+
+        incident = Incident(
+            incident_uid=_generate_incident_uid(db),
+            user_id=user_id,
+            title=title[:250],
+            status="New",
+            severity=severity,
+            cluster_id=cluster_id,
+            primary_service=primary_service,
+            error_category=category,
+            started_at=started_at,
+            ended_at=ended_at,
+            log_count=len(cluster_logs),
+            anomaly_score=round(max_score, 4),
+            summary=summary,
+            root_cause_hypotheses=hypotheses,
+            timeline_events=timeline,
+            related_log_ids=[l.id for l in cluster_logs[:150]],
+            related_anomaly_ids=[a.id for a in matching_anoms],
+            is_synthetic=is_synth_run,
+        )
+        db.add(incident)
+        incidents_created += 1
+
+    db.commit()
+    db.refresh(ml_run)
+
+    return {
+        "run": ml_run,
+        "anomalies_detected": detection.anomalous_count,
+        "incidents_created": incidents_created,
+    }
