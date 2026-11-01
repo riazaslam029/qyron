@@ -118,3 +118,129 @@ def _deterministic_answer(question: str, ctx: Dict[str, Any]) -> Tuple[str, List
             "Insufficient evidence: No logs are currently loaded in your workspace. "
             "Upload a log file or load a Demo Scenario first so I can inspect real records.",
             [],
+        )
+
+    refs = _build_evidence_refs(logs, anomalies, incident)
+
+    # 1. Why was this incident detected?
+    if any(k in q for k in ("why", "detect", "flagged", "score", "trigger")):
+        if incident and anomalies:
+            top_a = max(anomalies, key=lambda a: a.anomaly_score)
+            top_feats = [
+                f"- **{c['label']}**: observed `{c['current_value']}` vs baseline mean `{c['baseline_mean']}` (z-score `{c['z_score']:+.2f}σ`)"
+                for c in (top_a.feature_contributions or [])[:4]
+            ]
+            return (
+                f"**Detection Basis for {incident.incident_uid}**\n\n"
+                f"{top_a.explanation_summary}\n\n"
+                f"**Key Statistical Deviations:**\n" + "\n".join(top_feats) + "\n\n"
+                f"**Grouping Evidence:** DBSCAN clustered `{incident.log_count}` related `{incident.error_category}` logs in `{incident.primary_service}`.\n\n"
+                f"**Limitations:** {top_a.confidence_limitations}",
+                refs,
+            )
+        if anomalies:
+            a = anomalies[0]
+            return (
+                f"**Anomaly Detection Evidence**\n\n{a.explanation_summary}\n\n**Caveat:** {a.confidence_limitations}",
+                refs,
+            )
+        return (
+            "Insufficient ML anomaly evidence found for this scope. Run the Isolation Forest analyzer on your uploaded logs first.",
+            refs,
+        )
+
+    # 2. What happened before this error?
+    if any(k in q for k in ("before", "preced", "prior", "leading up", "earlier")):
+        if not incident:
+            return (
+                "Select a specific incident to inspect the 10-minute window immediately preceding its first recorded event.",
+                refs,
+            )
+        if not preceding:
+            return (
+                f"No log entries exist in the 10 minutes immediately preceding {incident.incident_uid} "
+                f"({incident.started_at.strftime('%Y-%m-%d %H:%M:%S')} UTC). Evidence is insufficient to reconstruct prior activity.",
+                refs,
+            )
+        lines = [
+            f"- `Log #{l.id}` `{l.timestamp.strftime('%H:%M:%S')}` **[{l.level}]** `{l.service}`: {l.message[:140]}"
+            for l in preceding[-8:]
+        ]
+        return (
+            f"**Events Preceding {incident.incident_uid}** (10-minute window prior to `{incident.started_at.strftime('%H:%M:%S')} UTC`):\n\n"
+            + "\n".join(lines),
+            _build_evidence_refs(preceding[-6:], anomalies, incident),
+        )
+
+    # 3. Which errors are related?
+    if any(k in q for k in ("relat", "similar", "cluster", "pattern", "correlat")):
+        if not logs:
+            return ("No error or warning logs were found in the current context to correlate.", refs)
+        tmpl_counts = Counter((l.service, l.error_category, l.message_template) for l in logs).most_common(5)
+        lines = [
+            f"- `{cnt}×` **[{svc}]** ({cat}): `{tmpl[:120]}`"
+            for (svc, cat, tmpl), cnt in tmpl_counts
+        ]
+        other_lines = [
+            f"- **{o.incident_uid}** ({o.severity}, {o.primary_service}): {o.error_category} — {o.log_count} events"
+            for o in others[:3]
+        ]
+        resp = "**Related Error Patterns in Evidence:**\n\n" + "\n".join(lines)
+        if other_lines:
+            resp += "\n\n**Other Incidents in Workspace:**\n" + "\n".join(other_lines)
+        return resp, refs
+
+    # 4. What should I investigate next?
+    if any(k in q for k in ("next", "investigat", "recommend", "fix", "mitigat", "action", "check")):
+        target_svc = incident.primary_service if incident else (logs[0].service if logs else "the affected service")
+        target_cat = incident.error_category if incident else (logs[0].error_category if logs else "General")
+        steps_by_cat = {
+            "Database": [
+                f"Check active DB connections, pool saturation, and lock waits for `{target_svc}` around the incident timestamps.",
+                "Verify recent connection string, timeout, or schema migration changes.",
+                "Inspect database host CPU, IOPS, and slow query logs during the anomaly window.",
+            ],
+            "Authentication": [
+                f"Inspect source IP distribution and rate-limit logs on `{target_svc}` for potential credential stuffing.",
+                "Verify JWT signing keys, clock skew, and identity provider availability.",
+                "Confirm whether legitimate client tokens expired simultaneously.",
+            ],
+            "Network/Timeout": [
+                f"Check upstream/downstream dependency health and DNS resolution latency from `{target_svc}`.",
+                "Inspect load balancer / reverse proxy 502/504 metrics for the same time range.",
+            ],
+            "Latency/Performance": [
+                f"Correlate high `latency_ms` entries in `{target_svc}` with downstream RPC or DB query timings.",
+                "Check container CPU throttling, garbage collection pauses, or worker thread starvation.",
+            ],
+        }
+        checks = steps_by_cat.get(
+            target_cat,
+            [
+                f"Review recent deployments or configuration changes for `{target_svc}` prior to the first error timestamp.",
+                "Inspect full stack traces and correlate with host resource metrics (CPU/memory/disk).",
+            ],
+        )
+        sample_ref = f"Log #{logs[0].id} ({logs[0].timestamp.strftime('%H:%M:%S')})" if logs else "available logs"
+        return (
+            f"**Suggested Next Investigation Steps** (based on `{target_cat}` evidence starting at {sample_ref}):\n\n"
+            + "\n".join(f"{i+1}. {s}" for i, s in enumerate(checks))
+            + "\n\n*Note: These are prioritized verification checks derived from log patterns—not confirmed root causes.*",
+            refs,
+        )
+
+    # 5. Summarize / fallback general evidence summary
+    if incident:
+        hyps = incident.root_cause_hypotheses or []
+        hyp_text = hyps[0]["hypothesis"] if hyps else "No automated hypothesis generated."
+        lim_text = hyps[0].get("limitations", "") if hyps else ""
+        sample_lines = [
+            f"- `Log #{l.id}` `{l.timestamp.strftime('%H:%M:%S')}` [{l.level}] {l.message[:110]}"
+            for l in logs[:4]
+        ]
+        return (
+            f"**Incident Summary: {incident.incident_uid}**\n\n"
+            f"- **Service / Category:** `{incident.primary_service}` / `{incident.error_category}`\n"
+            f"- **Status & Severity:** `{incident.status}` / `{incident.severity}`\n"
+            f"- **Window:** `{incident.started_at.strftime('%Y-%m-%d %H:%M:%S')}` to `{incident.ended_at.strftime('%H:%M:%S')} UTC` (`{incident.log_count}` grouped logs)\n"
+            f"- **Peak Anomaly Score:** `{incident.anomaly_score:.2f} / 1.00`\n\n"
