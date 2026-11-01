@@ -79,3 +79,58 @@ def get_incident_detail(
     detail.notes = [IncidentNoteOut.model_validate(n) for n in notes]
     detail.related_logs = [LogEntryOut.model_validate(l) for l in logs]
     detail.related_anomalies = [AnomalyOut.model_validate(a) for a in anomalies]
+    return detail
+
+
+@router.patch("/{incident_id}", response_model=IncidentOut)
+def update_incident(
+    incident_id: int,
+    payload: IncidentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    incident = (
+        db.query(Incident)
+        .filter(Incident.id == incident_id, Incident.user_id == current_user.id)
+        .first()
+    )
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    if payload.status is not None:
+        incident.status = payload.status
+    if payload.severity is not None:
+        incident.severity = payload.severity
+    if payload.title is not None:
+        incident.title = payload.title.strip()
+
+    db.commit()
+    db.refresh(incident)
+    return IncidentOut.model_validate(incident)
+
+
+@router.post("/{incident_id}/notes", response_model=IncidentNoteOut, status_code=status.HTTP_201_CREATED)
+def add_incident_note(
+    incident_id: int,
+    payload: IncidentNoteCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    incident = (
+        db.query(Incident)
+        .filter(Incident.id == incident_id, Incident.user_id == current_user.id)
+        .first()
+    )
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found.")
+
+    note = IncidentNote(
+        incident_id=incident.id,
+        user_id=current_user.id,
+        author_name=current_user.full_name,
+        content=payload.content.strip(),
+    )
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    return IncidentNoteOut.model_validate(note)
