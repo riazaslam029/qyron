@@ -172,3 +172,62 @@ def generate_summary_pdf(
     if incidents:
         rows = [["Incident ID", "Severity", "Status", "Service", "Logs", "Title"]]
         for inc in incidents[:30]:
+            rows.append([
+                inc.incident_uid,
+                inc.severity,
+                inc.status,
+                inc.primary_service,
+                str(inc.log_count),
+                Paragraph(inc.title[:80], body),
+            ])
+        t = Table(rows, colWidths=[1.1 * inch, 0.7 * inch, 0.85 * inch, 1.0 * inch, 0.55 * inch, 2.9 * inch])
+        t.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
+                ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ])
+        )
+        story.append(t)
+    else:
+        story.append(Paragraph("No incidents recorded in the workspace.", body))
+
+    doc.build(story)
+    return buf.getvalue()
+
+
+def generate_logs_csv(logs: List[LogEntry], incident: Optional[Incident] = None) -> str:
+    output = io.StringIO()
+    writer = csv.writer(output)
+    if incident:
+        writer.writerow(["# Incident Report", incident.incident_uid, incident.title, incident.status, incident.severity])
+    writer.writerow([
+        "id",
+        "timestamp_utc",
+        "level",
+        "service",
+        "error_category",
+        "latency_ms",
+        "status_code",
+        "ip_address",
+        "is_duplicate",
+        "is_synthetic",
+        "message",
+    ])
+    for l in logs:
+        writer.writerow([
+            l.id,
+            l.timestamp.isoformat(),
+            l.level,
+            l.service,
+            l.error_category,
+            l.latency_ms if l.latency_ms is not None else "",
+            l.status_code if l.status_code is not None else "",
+            l.ip_address or "",
+            l.is_duplicate,
+            l.is_synthetic,
+            l.message,
+        ])
+    return output.getvalue()
