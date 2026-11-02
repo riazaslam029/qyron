@@ -244,3 +244,100 @@ def _deterministic_answer(question: str, ctx: Dict[str, Any]) -> Tuple[str, List
             f"- **Status & Severity:** `{incident.status}` / `{incident.severity}`\n"
             f"- **Window:** `{incident.started_at.strftime('%Y-%m-%d %H:%M:%S')}` to `{incident.ended_at.strftime('%H:%M:%S')} UTC` (`{incident.log_count}` grouped logs)\n"
             f"- **Peak Anomaly Score:** `{incident.anomaly_score:.2f} / 1.00`\n\n"
+            f"**Working Hypothesis (Unconfirmed):** {hyp_text}\n"
+            f"*{lim_text}*\n\n"
+            f"**Sample Supporting Logs:**\n" + "\n".join(sample_lines),
+            refs,
+        )
+
+    # Workspace overview if no specific incident selected
+    err_cnt = sum(1 for l in logs if l.level in ("ERROR", "CRITICAL"))
+    return (
+        f"**Workspace Evidence Summary** (`{total_logs}` total logs inspected):\n\n"
+        f"- Found `{len(others)}` incident(s) and `{len(anomalies)}` anomalous time window(s).\n"
+        f"- Recent severe logs sampled: `{err_cnt}` ERROR/CRITICAL events.\n\n"
+        "Ask a specific question such as *'Why was this incident detected?'*, *'What happened before this error?'*, "
+        "or select an incident from the dropdown for deeper evidence-based analysis. "
+        "If a question cannot be answered from your logs, I will state what evidence is missing.",
+        refs,
+    )
+
+
+async def generate_assistant_reply(
+    db: Session,
+    user_id: int,
+    question: str,
+    incident_id: Optional[int] = None,
+) -> Tuple[str, List[Dict[str, Any]], str]:
+    settings = get_settings()
+    ctx = _gather_evidence_context(db, user_id, incident_id)
+    refs = _build_evidence_refs(ctx["related_logs"], ctx["anomalies"], ctx["incident"])
+
+    if settings.gemini_configured and ctx["total_logs"] > 0:
+        try:
+            inc = ctx["incident"]
+            inc_block = (
+                f"Incident {inc.incident_uid}: title='{inc.title}', service={inc.primary_service}, "
+                f"category={inc.error_category}, severity={inc.severity}, status={inc.status}, "
+                f"window={inc.started_at.isoformat()}..{inc.ended_at.isoformat()}, "
+                f"anomaly_score={inc.anomaly_score}, summary={inc.summary}"
+                if inc
+                else "No single incident selected; workspace-level investigation."
+            )
+            anom_block = "\n".join(
+                f"- Anomaly #{a.id} ({a.window_start.isoformat()}): score={a.anomaly_score}, summary={a.explanation_summary}"
+                for a in ctx["anomalies"][:5]
+            ) or "None"
+            pre_block = "\n".join(
+                f"- Log #{l.id} [{l.timestamp.isoformat()}] {l.level} {l.service}: {l.message[:200]}"
+                for l in ctx["preceding_logs"][:10]
+            ) or "None"
+            log_block = "\n".join(
+                f"- Log #{l.id} [{l.timestamp.isoformat()}] {l.level} {l.service} ({l.error_category}): {l.message[:240]}"
+                for l in ctx["related_logs"][:25]
+            ) or "None"
+
+            prompt = (
+                "You are QYRON's autonomous SRE investigation assistant.\n"
+                "STRICT RULES:\n"
+                "1. Answer ONLY using the provided incident, anomaly, and log evidence.\n"
+                "2. Cite exact Log IDs (e.g., Log #12) and timestamps when referencing events.\n"
+                "3. Never claim speculative root causes as confirmed facts; state limitations clearly.\n"
+                "4. If the provided evidence is insufficient to answer the user's question, explicitly say so.\n\n"
+                f"INCIDENT CONTEXT:\n{inc_block}\n\n"
+                f"ANOMALY SIGNALS:\n{anom_block}\n\n"
+                f"PRECEDING LOGS (10m before incident):\n{pre_block}\n\n"
+                f"RELATED LOGS:\n{log_block}\n\n"
+                f"USER QUESTION: {question}"
+            )
+
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{settings.gemini_model}:generateContent"
+            )
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(
+                    url,
+                    headers={"x-goog-api-key": settings.gemini_api_key},
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900},
+                    },
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    text = (
+                        data.get("candidates", [{}])[0]
+                        .get("content", {})
+                        .get("parts", [{}])[0]
+                        .get("text", "")
+                        .strip()
+                    )
+                    if text:
+                        return text, refs, f"gemini:{settings.gemini_model}"
+                logger.warning("Gemini API returned status %s; falling back to local engine.", resp.status_code)
+        except Exception as exc:
+            logger.warning("Gemini API call failed (%s); falling back to local evidence engine.", exc)
+
+    answer, fallback_refs = _deterministic_answer(question, ctx)
+    return answer, fallback_refs, "qyron-evidence-engine"
