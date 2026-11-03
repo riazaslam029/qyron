@@ -116,3 +116,82 @@ def load_demo_scenario(db: Session, user_id: int, scenario: str = "all") -> Dict
     if scenario in ("all", "db_errors"):
         burst_start = base_time + timedelta(minutes=26)
         for i in range(18):
+            ts = burst_start + timedelta(seconds=i * 8)
+            entries.append(
+                _make_entry(
+                    user_id, batch.id, ts,
+                    "CRITICAL" if i >= 12 else "ERROR",
+                    "order-service",
+                    f"PostgreSQL connection pool exhausted: timeout acquiring connection after 5000ms (pool=50/50, waiting={14 + i})",
+                    seen, latency_ms=5000.0 + i * 20, status_code=503,
+                    ground_truth=True,
+                )
+            )
+
+    if scenario in ("all", "auth_failures"):
+        burst_start = base_time + timedelta(minutes=46)
+        attacker_ips = ["185.220.101.42", "185.220.101.88"]
+        for i in range(16):
+            ts = burst_start + timedelta(seconds=i * 6)
+            ip = attacker_ips[i % 2]
+            entries.append(
+                _make_entry(
+                    user_id, batch.id, ts, "ERROR", "auth-service",
+                    f"Authentication failed for user admin_{i % 4}@corp.io from ip={ip} status=401 reason=invalid_credentials",
+                    seen, latency_ms=round(rng.uniform(35.0, 80.0), 1), status_code=401,
+                    ip_address=ip, ground_truth=True,
+                )
+            )
+
+    if scenario in ("all", "api_latency"):
+        burst_start = base_time + timedelta(minutes=64)
+        for i in range(14):
+            ts = burst_start + timedelta(seconds=i * 11)
+            lat = round(rng.uniform(1650.0, 4400.0), 1)
+            status = 504 if lat > 3800 else 200
+            lvl = "ERROR" if status == 504 else "WARN"
+            entries.append(
+                _make_entry(
+                    user_id, batch.id, ts, lvl, "search-api",
+                    f"Upstream vector-index response degraded: POST /api/v1/query status={status} latency={lat}ms",
+                    seen, latency_ms=lat, status_code=status,
+                    ip_address="10.0.2.19", ground_truth=True,
+                )
+            )
+
+    if scenario in ("all", "app_exceptions"):
+        burst_start = base_time + timedelta(minutes=80)
+        for i in range(15):
+            ts = burst_start + timedelta(seconds=i * 7)
+            entries.append(
+                _make_entry(
+                    user_id, batch.id, ts,
+                    "CRITICAL" if i % 5 == 0 else "ERROR",
+                    "checkout-worker",
+                    f"Unhandled KeyError: 'tax_jurisdiction' in calculate_invoice_total (order_id=ORD-{9100 + i}, build=v2.14.3) status=500",
+                    seen, latency_ms=round(rng.uniform(110.0, 290.0), 1), status_code=500,
+                    ground_truth=True,
+                )
+            )
+
+    entries.sort(key=lambda e: e.timestamp)
+    db.add_all(entries)
+    batch.total_lines = len(entries)
+    batch.parsed_count = len(entries)
+    batch.duplicate_count = sum(1 for e in entries if e.is_duplicate)
+    db.commit()
+
+    ml_result = execute_ml_pipeline(
+        db=db,
+        user_id=user_id,
+        batch_id=batch.id,
+        contamination=0.14 if scenario != "normal" else 0.05,
+        window_minutes=5,
+    )
+
+    return {
+        "batch": batch,
+        "ml_run": ml_result["run"],
+        "anomalies_detected": ml_result["anomalies_detected"],
+        "incidents_created": ml_result["incidents_created"],
+    }
