@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#070B14" />
+  <rect x="2" y="2" width="60" height="60" rx="12" stroke="#1E2B4A" stroke-width="2" />
+  <defs>
+    <linearGradient id="qyronGrad" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+  </defs>
+  <circle cx="30" cy="30" r="15" stroke="url(#qyronGrad)" stroke-width="5.5" />
+  <path d="M35 35 L49 49" stroke="#3B82F6" stroke-width="5.5" stroke-linecap="round" />
+  <circle cx="30" cy="30" r="4.5" fill="#8B5CF6" />
+</svg>
