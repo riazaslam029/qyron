@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-canvas: #060a14;
+    --bg-surface: #0b1120;
+    --bg-elevated: #111a30;
+    --border-hairline: #1e2b4a;
+    --border-strong: #2d406b;
+    --accent-blue: #3b82f6;
+    --accent-violet: #8b5cf6;
+    --grid-line: rgba(59, 130, 246, 0.06);
+    --shadow-card: 0 1px 0 rgba(0, 0, 0, 0.35), 0 10px 26px -12px rgba(15, 23, 42, 0.7);
+    --shadow-lift: 0 4px 12px rgba(0, 0, 0, 0.45), 0 18px 34px -14px rgba(59, 130, 246, 0.22);
+    --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: #e2e8f0;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  code, pre, .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision blueprint / telemetry grid inspired by ExamGuard & SehatStock */
+.grid-telemetry {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Tactile card lift */
+.card-lift {
+  box-shadow: var(--shadow-card);
+  transition: transform 200ms var(--ease-editorial), box-shadow 200ms var(--ease-editorial), border-color 200ms ease;
+}
+.card-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lift);
+}
+
+/* Electric-blue & violet highlight underline sweep */
+.qyron-swipe {
+  background-image: linear-gradient(120deg, rgba(59, 130, 246, 0.28), rgba(139, 92, 246, 0.28));
+  background-repeat: no-repeat;
+  background-size: 100% 34%;
+  background-position: 0 90%;
+  padding-inline: 3px;
+  border-radius: 3px;
+}
+
