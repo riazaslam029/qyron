@@ -111,3 +111,97 @@ export const api = {
   dashboard: {
     overview: () => request<DashboardOverview>("/api/dashboard/overview"),
   },
+  logs: {
+    upload: (file: File, autoAnalyze = true) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("auto_analyze", String(autoAnalyze));
+      return request<UploadResponse>("/api/logs/upload", {
+        method: "POST",
+        body: form,
+      });
+    },
+    batches: () => request<LogBatch[]>("/api/logs/batches"),
+    deleteBatch: (batchId: number) =>
+      request<{ deleted: boolean }>(`/api/logs/batches/${batchId}`, { method: "DELETE" }),
+    list: (params: Record<string, string | number | boolean | undefined>) => {
+      const qs = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      });
+      return request<PaginatedLogsResponse>(`/api/logs?${qs.toString()}`);
+    },
+  },
+  ml: {
+    analyze: (body: { batch_id?: number; contamination?: number; window_minutes?: number }) =>
+      request<MLAnalyzeResponse>("/api/ml/analyze", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    runs: () => request<MLRun[]>("/api/ml/runs"),
+    anomalies: (params: { only_anomalies?: boolean; severity?: string; run_id?: number } = {}) => {
+      const qs = new URLSearchParams();
+      if (params.only_anomalies !== undefined) qs.set("only_anomalies", String(params.only_anomalies));
+      if (params.severity) qs.set("severity", params.severity);
+      if (params.run_id !== undefined) qs.set("run_id", String(params.run_id));
+      return request<Anomaly[]>(`/api/ml/anomalies?${qs.toString()}`);
+    },
+  },
+  incidents: {
+    list: (params: { status?: string; severity?: string; search?: string } = {}) => {
+      const qs = new URLSearchParams();
+      if (params.status) qs.set("status", params.status);
+      if (params.severity) qs.set("severity", params.severity);
+      if (params.search) qs.set("search", params.search);
+      return request<Incident[]>(`/api/incidents?${qs.toString()}`);
+    },
+    detail: (id: number) => request<IncidentDetail>(`/api/incidents/${id}`),
+    update: (id: number, body: { status?: string; severity?: string; title?: string }) =>
+      request<Incident>(`/api/incidents/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    addNote: (id: number, content: string) =>
+      request<IncidentNote>(`/api/incidents/${id}/notes`, {
+        method: "POST",
+        body: JSON.stringify({ content }),
+      }),
+  },
+  assistant: {
+    query: (question: string, incident_id?: number | null) =>
+      request<AssistantMessage>("/api/assistant/query", {
+        method: "POST",
+        body: JSON.stringify({ question, incident_id: incident_id ?? null }),
+      }),
+    history: (incident_id?: number | null) => {
+      const qs = incident_id ? `?incident_id=${incident_id}` : "";
+      return request<AssistantMessage[]>(`/api/assistant/history${qs}`);
+    },
+  },
+  reports: {
+    downloadIncidentPdf: (id: number, uid: string) =>
+      downloadBlob(`/api/reports/incidents/${id}/pdf`, `${uid}_report.pdf`),
+    downloadIncidentCsv: (id: number, uid: string) =>
+      downloadBlob(`/api/reports/incidents/${id}/csv`, `${uid}_evidence.csv`),
+    downloadSummaryPdf: () =>
+      downloadBlob("/api/reports/summary/pdf", "qyron_executive_summary.pdf"),
+    downloadLogsCsv: () =>
+      downloadBlob("/api/reports/logs/csv", "qyron_logs_export.csv"),
+  },
+  demo: {
+    load: (scenario: string = "all") =>
+      request<UploadResponse>("/api/demo/load", {
+        method: "POST",
+        body: JSON.stringify({ scenario }),
+      }),
+    clear: () => request<{ batches_deleted: number }>("/api/demo/clear", { method: "DELETE" }),
+  },
+  settings: {
+    get: () => request<SettingsView>("/api/settings"),
+    update: (body: { sensitivity?: number; window_minutes?: number; full_name?: string }) =>
+      request<SettingsView>("/api/settings", {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+  },
+};
