@@ -153,3 +153,130 @@ export function LandingPage() {
                 <span className="flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-violet-400" /> Synthetic incident sandbox included
                 </span>
+              </div>
+            </motion.div>
+
+            {/* Right Living Telemetry Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.08 }}
+              className="lg:col-span-5"
+            >
+              <div className="rounded-2xl border-2 border-[#2D406B] bg-[#0B1120] p-5 shadow-[6px_6px_0_rgba(37,99,235,0.28)]">
+                <div className="flex items-center justify-between border-b border-[#1E2B4A] pb-3">
+                  <span className="flex items-center gap-2 font-mono text-xs text-blue-300">
+                    <Activity className="h-3.5 w-3.5" />
+                    qyron.engine :: xai_window_report
+                  </span>
+                  <Badge variant="rose">Risk 0.91 • High</Badge>
+                </div>
+                <div className="mt-4 space-y-3 font-mono text-xs">
+                  <div className="rounded-lg border border-[#1E2B4A] bg-[#060A14] p-3">
+                    <div className="text-slate-400">INC-2026-8F4A1C · order-service</div>
+                    <div className="mt-1 text-rose-300">
+                      PostgreSQL connection pool exhausted (18 clustered events)
+                    </div>
+                  </div>
+                  <div className="space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between text-slate-300">
+                      <span>error_rate</span>
+                      <span className="tabular-nums text-rose-400">78.3% vs 2.1% (+4.4σ)</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-slate-800">
+                      <div className="h-1.5 w-[88%] rounded-full bg-blue-500" />
+                    </div>
+                    <div className="flex items-center justify-between text-slate-300">
+                      <span>p95_latency_ms</span>
+                      <span className="tabular-nums text-violet-300">5012ms vs 64ms (+3.9σ)</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-slate-800">
+                      <div className="h-1.5 w-[76%] rounded-full bg-violet-500" />
+                    </div>
+                  </div>
+                  <p className="border-t border-[#1E2B4A] pt-3 text-[11px] leading-relaxed text-slate-400 font-sans">
+                    Confidence note: Statistical deviation detected across 19 observed windows.
+                    Correlate with DB lock telemetry before confirming root cause.
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* Marquee Band (ExamGuard-inspired clean architectural strip) */}
+      <div className="overflow-hidden border-b border-[#1E2B4A] bg-[#0B1120] py-3">
+        <div className="animate-marquee items-center gap-8 font-mono text-xs tracking-widest text-blue-300/90">
+          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
+            <span key={idx} className="inline-flex items-center gap-8 whitespace-nowrap">
+              <span>{item}</span>
+              <span className="text-violet-400">✦</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Stats Strip */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 lg:px-8">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {METRIC_HIGHLIGHTS.map((m) => (
+            <div
+              key={m.label}
+              className="card-lift rounded-xl border border-[#1E2B4A] bg-[#0B1120] p-5"
+            >
+              <div className="font-mono text-3xl font-bold tabular-nums text-blue-400">
+                {m.value}
+              </div>
+              <div className="mt-1.5 text-sm font-semibold text-white">{m.label}</div>
+              <div className="mt-0.5 text-xs text-slate-400">{m.note}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4-Step Autonomous Intelligence Pipeline */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="max-w-2xl">
+          <div className="font-mono text-xs uppercase tracking-widest text-violet-300">
+            Architecture
+          </div>
+          <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-white">
+            Autonomous Intelligence Pipeline
+          </h2>
+          <p className="mt-2 text-sm text-slate-400">
+            Every stage from raw ingestion to root-cause triage is deterministic, inspectable, and grounded in actual telemetry.
+          </p>
+        </div>
+
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {WORKFLOW_STEPS.map((w) => {
+            const Icon = w.icon;
+            return (
+              <div
+                key={w.step}
+                className="group card-lift rounded-xl border border-[#1E2B4A] bg-[#0B1120] p-5 hover:border-blue-500/40"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 border border-blue-500/25 text-blue-400 transition-transform group-hover:-rotate-6">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <Badge variant="violet" className="font-mono text-[10px]">
+                    {w.step} · {w.phase}
+                  </Badge>
+                </div>
+                <h3 className="mt-4 text-sm font-semibold text-white">{w.title}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{w.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-[#1E2B4A] bg-[#080D1A] py-8 text-center text-xs text-slate-500">
+        QYRON — Autonomous System Intelligence · Observe. Reason. Act.
+      </footer>
+    </div>
+  );
+}
