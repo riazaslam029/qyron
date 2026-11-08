@@ -320,3 +320,129 @@ export function LogExplorerPage() {
                     <th className="px-4 py-3">Level</th>
                     <th className="px-4 py-3">Service</th>
                     <th className="px-4 py-3">Category</th>
+                    <th className="px-4 py-3">Message</th>
+                    <th className="px-4 py-3 text-right">Latency</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {logsResp.items.map((log) => (
+                    <tr
+                      key={log.id}
+                      onClick={() => setSelectedLog(log)}
+                      className="cursor-pointer transition-colors hover:bg-slate-800/40"
+                    >
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono tabular-nums text-slate-400">
+                        {formatUtc(log.timestamp)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <SeverityBadge severity={log.level} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-slate-200">
+                        {log.service}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-400">
+                        {log.error_category}
+                      </td>
+                      <td className="max-w-md truncate px-4 py-2.5 font-mono text-slate-200">
+                        {log.is_duplicate && (
+                          <Badge variant="default" className="mr-1.5 text-[10px]">
+                            DUP
+                          </Badge>
+                        )}
+                        {log.is_synthetic && (
+                          <Badge variant="synthetic" className="mr-1.5 text-[10px]">
+                            DEMO
+                          </Badge>
+                        )}
+                        {log.message}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono tabular-nums text-slate-400">
+                        {log.latency_ms !== null ? `${log.latency_ms.toFixed(0)} ms` : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {logsResp && logsResp.total_pages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-800 px-4 py-3 text-xs text-slate-400">
+              <span className="font-mono tabular-nums">
+                Page {logsResp.page} of {logsResp.total_pages}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page >= logsResp.total_pages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Log Detail Modal */}
+      <Dialog open={!!selectedLog} onOpenChange={(o) => !o && setSelectedLog(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="font-mono">Log #{selectedLog?.id}</span>
+              {selectedLog && <SeverityBadge severity={selectedLog.level} />}
+              {selectedLog?.is_synthetic && <Badge variant="synthetic">SYNTHETIC DEMO</Badge>}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedLog && (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-800 bg-[#070B14] p-3 font-mono">
+                <div>
+                  <span className="text-slate-500">Timestamp:</span>{" "}
+                  <span className="text-slate-200">{formatUtc(selectedLog.timestamp)}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">Service:</span>{" "}
+                  <span className="text-slate-200">{selectedLog.service}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">Category:</span>{" "}
+                  <span className="text-slate-200">{selectedLog.error_category}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">Status / Latency:</span>{" "}
+                  <span className="text-slate-200">
+                    {selectedLog.status_code ?? "—"} /{" "}
+                    {selectedLog.latency_ms !== null ? `${selectedLog.latency_ms}ms` : "—"}
+                  </span>
+                </div>
+              </div>
+              <div>
+                <div className="mb-1 text-slate-400 font-medium">Normalized Message Template</div>
+                <pre className="whitespace-pre-wrap rounded-lg border border-slate-800 bg-[#070B14] p-3 font-mono text-[11px] text-blue-300">
+                  {selectedLog.message_template}
+                </pre>
+              </div>
+              <div>
+                <div className="mb-1 text-slate-400 font-medium">Raw Log Payload</div>
+                <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-800 bg-[#070B14] p-3 font-mono text-[11px] text-slate-300">
+                  {selectedLog.raw_line}
+                </pre>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </AppShell>
+  );
+}
