@@ -350,3 +350,121 @@ export function DashboardPage() {
                   <CardContent className="h-72">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data.severity_distribution} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                        <XAxis type="number" tick={{ fill: "#94a3b8", fontSize: 11 }} />
+                        <YAxis
+                          dataKey="name"
+                          type="category"
+                          width={75}
+                          tick={{ fill: "#cbd5e1", fontSize: 11 }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#0d1322",
+                            borderColor: "#1e293b",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Bar dataKey="count" radius={[0, 4, 4, 0]}>
+                          {data.severity_distribution.map((entry) => (
+                            <Cell
+                              key={entry.name}
+                              fill={LEVEL_COLORS[entry.name] || "#64748b"}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Error Distribution + Recent Incidents */}
+              <div className="grid gap-4 lg:grid-cols-3">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Error Categories</CardTitle>
+                    <CardDescription>Automated classification of warnings & errors</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {data.error_distribution.length === 0 ? (
+                      <p className="text-xs text-slate-400">No warnings or errors detected.</p>
+                    ) : (
+                      data.error_distribution.map((item) => {
+                        const maxVal = data.error_distribution[0]?.count || 1;
+                        const pct = Math.round((item.count / maxVal) * 100);
+                        return (
+                          <div key={item.name} className="space-y-1">
+                            <div className="flex justify-between text-xs">
+                              <span className="text-slate-300">{item.name}</span>
+                              <span className="font-mono tabular-nums text-slate-400">
+                                {item.count}
+                              </span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-slate-800">
+                              <div
+                                className="h-1.5 rounded-full bg-violet-500"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="lg:col-span-2">
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                      <CardTitle>Recent Incidents</CardTitle>
+                      <CardDescription>Grouped anomalous clusters via TF-IDF + DBSCAN</CardDescription>
+                    </div>
+                    <Button asChild variant="ghost" size="sm">
+                      <Link to="/incidents">View All</Link>
+                    </Button>
+                  </CardHeader>
+                  <CardContent>
+                    {data.recent_incidents.length === 0 ? (
+                      <p className="text-xs text-slate-400 py-4">
+                        No incidents grouped yet. Run the Anomaly Engine or load a scenario with errors.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-slate-800/80">
+                        {data.recent_incidents.map((inc) => (
+                          <Link
+                            key={inc.id}
+                            to={`/incidents/${inc.id}`}
+                            className="flex flex-wrap items-center justify-between gap-2 py-3 hover:bg-slate-800/30 px-2 rounded-lg transition-colors"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono text-xs text-blue-300">
+                                  {inc.incident_uid}
+                                </span>
+                                <SeverityBadge severity={inc.severity} />
+                                <StatusBadge status={inc.status} />
+                                {inc.is_synthetic && <Badge variant="synthetic">SYNTHETIC</Badge>}
+                              </div>
+                              <p className="mt-1 truncate text-sm font-medium text-slate-200">
+                                {inc.title}
+                              </p>
+                            </div>
+                            <div className="text-right text-xs text-slate-400 font-mono tabular-nums">
+                              <div>{inc.log_count} logs</div>
+                              <div>{formatUtc(inc.started_at)}</div>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </AppShell>
+  );
+}
