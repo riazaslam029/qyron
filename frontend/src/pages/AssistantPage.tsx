@@ -128,3 +128,90 @@ export function AssistantPage() {
             </CardTitle>
           </CardHeader>
 
+          <CardContent className="flex-1 flex flex-col justify-between p-5 gap-4">
+            <div className="flex-1 space-y-4 overflow-y-auto max-h-[460px] pr-1">
+              {messages.length === 0 ? (
+                <div className="py-16 text-center text-sm text-slate-400">
+                  Select an incident or ask a question below to inspect supporting log evidence.
+                </div>
+              ) : (
+                messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`rounded-xl border p-4 text-xs leading-relaxed ${
+                      m.role === "user"
+                        ? "ml-auto max-w-xl border-blue-500/30 bg-blue-950/25 text-slate-100"
+                        : "mr-auto max-w-3xl border-slate-800 bg-[#070B14] text-slate-200"
+                    }`}
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                      <span className="font-semibold uppercase tracking-wider">
+                        {m.role === "user" ? "You" : "QYRON Assistant"}
+                      </span>
+                      {m.role === "assistant" && (
+                        <Badge variant="violet" className="font-mono text-[10px]">
+                          {m.model_used}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="whitespace-pre-wrap space-y-1">
+                      {m.content.split("\n").map((line, lineIdx) => {
+                        const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+                        return (
+                          <div key={lineIdx} className={line.trim() === "" ? "h-2" : ""}>
+                            {parts.map((part, pIdx) => {
+                              if (part.startsWith("**") && part.endsWith("**")) {
+                                return (
+                                  <strong key={pIdx} className="font-semibold text-white">
+                                    {part.slice(2, -2)}
+                                  </strong>
+                                );
+                              }
+                              if (part.startsWith("`") && part.endsWith("`")) {
+                                return (
+                                  <code
+                                    key={pIdx}
+                                    className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[11px] text-blue-300"
+                                  >
+                                    {part.slice(1, -1)}
+                                  </code>
+                                );
+                              }
+                              return <span key={pIdx}>{part}</span>;
+                            })}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {m.evidence_refs && m.evidence_refs.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-800/80 pt-2.5">
+                        {m.evidence_refs.map((ref, idx) => (
+                          <Badge key={idx} variant="blue" className="font-mono text-[10px]">
+                            {ref.label}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex gap-2 border-t border-slate-800/80 pt-4">
+              <Input
+                placeholder="Ask about anomaly triggers, preceding logs, or next investigation steps..."
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                disabled={sending}
+              />
+              <Button type="submit" disabled={sending || !question.trim()}>
+                <Send className="h-4 w-4" />
+                {sending ? "Analyzing..." : "Ask"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </AppShell>
+  );
+}
