@@ -63,3 +63,47 @@ def test_full_upload_ml_incident_report_and_assistant_workflow(client):
     assert patch_res.status_code == 200
     assert patch_res.json()["status"] == "Investigating"
 
+    note_res = client.post(
+        f"/api/incidents/{inc_id}/notes",
+        headers=headers,
+        json={"content": "Confirmed pool limit at 50 connections."},
+    )
+    assert note_res.status_code == 201
+
+    # 4. Evidence-based assistant fallback (works without Gemini key)
+    ask_res = client.post(
+        "/api/assistant/query",
+        headers=headers,
+        json={"question": "Why was this incident detected?", "incident_id": inc_id},
+    )
+    assert ask_res.status_code == 200
+    assert "Isolation Forest" in ask_res.json()["content"]
+
+    # 5. PDF and CSV report exports
+    pdf_res = client.get(f"/api/reports/incidents/{inc_id}/pdf", headers=headers)
+    assert pdf_res.status_code == 200
+    assert pdf_res.content.startswith(b"%PDF")
+
+    csv_res = client.get(f"/api/reports/incidents/{inc_id}/csv", headers=headers)
+    assert csv_res.status_code == 200
+    assert "PostgreSQL connection pool exhausted" in csv_res.text
+
+
+def test_demo_mode_and_user_isolation(client):
+    h1 = _register_and_get_headers(client, email="user1@qyron.ai", name="User One")
+    h2 = _register_and_get_headers(client, email="user2@qyron.ai", name="User Two")
+
+    demo_res = client.post("/api/demo/load", headers=h1, json={"scenario": "db_errors"})
+    assert demo_res.status_code == 200
+    assert demo_res.json()["batch"]["is_synthetic"] is True
+    assert demo_res.json()["incidents_created"] >= 1
+
+    # User 2 must see 0 logs and 0 incidents
+    u2_dash = client.get("/api/dashboard/overview", headers=h2).json()
+    assert u2_dash["total_logs"] == 0
+    assert u2_dash["active_incidents"] == 0
+
+    u1_incs = client.get("/api/incidents", headers=h1).json()
+    assert len(u1_incs) >= 1
+    u2_forbidden = client.get(f"/api/incidents/{u1_incs[0]['id']}", headers=h2)
+    assert u2_forbidden.status_code == 404
