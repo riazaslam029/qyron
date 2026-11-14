@@ -131,3 +131,15 @@ Sample test datasets are available in `backend/sample_data/`:
 ---
 
 ## Screenshots
+
+- `[Screenshot Placeholder: QYRON Landing Page — Observe. Reason. Act.]`
+- `[Screenshot Placeholder: QYRON Intelligence Dashboard & Telemetry Charts]`
+- `[Screenshot Placeholder: QYRON Anomaly Center & Explainable AI Attribution]`
+- `[Screenshot Placeholder: QYRON Incident Investigation Cockpit & AI Assistant]`
+
+---
+
+## Limitations & Future Improvements
+
+- **Limitations**: Unsupervised Isolation Forest detects statistical deviations relative to the uploaded dataset's own baseline; very short files (< 3 time windows) fall back to rule-based scoring, and log entries alone cannot observe host-level metrics (CPU, memory, DB locks) without external telemetry.
+- **Future Improvements**: Real-time log streaming ingestion (OpenTelemetry/Syslog collectors), persistent model registry across historical baselines, Slack/PagerDuty webhook alerting, and distributed trace correlation.
