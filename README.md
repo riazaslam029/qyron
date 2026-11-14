@@ -92,3 +92,42 @@ Open `http://localhost:5173`.
 docker compose up --build
 ```
 
+---
+
+## Key API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Database connectivity & Gemini configuration status |
+| `POST` | `/api/auth/register` | Create isolated user workspace & return JWT |
+| `POST` | `/api/auth/login` | Authenticate user & return JWT |
+| `POST` | `/api/logs/upload` | Validate, parse, deduplicate & optionally run ML |
+| `GET` | `/api/logs` | Search, filter, paginate ingested logs |
+| `POST` | `/api/ml/analyze` | Execute Isolation Forest + TF-IDF/DBSCAN pipeline |
+| `GET` | `/api/ml/anomalies` | List scored windows with XAI feature contributions |
+| `GET` | `/api/incidents` | List grouped incidents |
+| `GET` | `/api/incidents/{id}` | Incident details, timeline, logs, hypotheses, notes |
+| `PATCH` | `/api/incidents/{id}` | Update incident status/severity/title |
+| `POST` | `/api/incidents/{id}/notes` | Add investigation note |
+| `POST` | `/api/assistant/query` | Ask evidence-grounded assistant |
+| `GET` | `/api/reports/incidents/{id}/pdf` | Download incident PDF report |
+| `GET` | `/api/reports/incidents/{id}/csv` | Download incident evidence CSV |
+| `POST` | `/api/demo/load` | Load synthetic demo scenario |
+
+---
+
+## Testing Instructions
+
+Run the automated backend test suite (log parsing, file validation, ML preprocessing, Isolation Forest, DBSCAN clustering, API integration, and user data isolation):
+```bash
+cd backend
+pytest -v
+```
+Sample test datasets are available in `backend/sample_data/`:
+- `production_app.log`
+- `api_gateway.json`
+- `labeled_benchmark.csv` (includes `is_anomaly` ground-truth labels)
+
+---
+
+## Screenshots
