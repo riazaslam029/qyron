@@ -34,3 +34,61 @@ flowchart LR
     DB --> REP[ReportLab PDF & CSV Exporter]
     DB --> AST[Evidence-Grounded Assistant]
     AST -->|Optional Env Key| GEMINI[Gemini API]
+```
+
+---
+
+## Core Features
+
+- **Intelligence Dashboard**: Live KPIs (total logs, errors, warnings, anomalies, active incidents, health score), activity timeline, severity & error category distributions, and transparent `LIVE UPLOAD` vs `SYNTHETIC DEMO` provenance badges.
+- **Smart Log Analyzer**: Multi-format upload, search, severity/service/category/date-range filters, pagination, duplicate hiding, and raw payload inspection.
+- **ML Anomaly Center**: Configurable contamination slider and aggregation window, run history, feature contribution breakdowns, and ground-truth evaluation metrics (`Precision`, `Recall`, `F1`, `ROC-AUC`) when labeled datasets are provided.
+- **Incident Management & Details**: Lifecycle tracking (`New`, `Investigating`, `Resolved`, `False Positive`), chronological timelines, investigation notes, and evidence-backed hypotheses.
+- **AI Investigation Assistant**: Context-bound Q&A ("Why was this incident detected?", "What happened before this error?", "Which errors are related?", "What should I investigate next?", "Summarize this incident.") with deterministic offline fallback when `GEMINI_API_KEY` is unset.
+- **Report Generator**: Downloadable PDF postmortems and CSV evidence exports per incident or workspace-wide.
+- **Demo Sandbox**: One-click synthetic scenarios (Normal, DB Exhaustion, Auth Failures, API Latency, App Exceptions) clearly labeled as synthetic.
+
+---
+
+## Technology Stack
+
+- **Frontend**: React 19, Vite, TypeScript, Tailwind CSS v4, Radix UI / custom tactile primitives, Recharts, Lucide Icons, Framer Motion
+- **Backend**: Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL (`psycopg`), ReportLab, bcrypt, python-jose (JWT)
+- **Machine Learning**: Scikit-learn (`IsolationForest`, `DBSCAN`, `TfidfVectorizer`, `StandardScaler`), Pandas, NumPy
+- **Optional AI**: Google Gemini API via backend `GEMINI_API_KEY`
+
+---
+
+## Installation & Local Setup
+
+### 1. Environment Configuration
+Copy `.env.example` to `backend/.env`:
+```bash
+cp .env.example backend/.env
+```
+By default, local development uses SQLite (`sqlite:///./qyron.db`) so it runs immediately without an external database server. For PostgreSQL, set `DATABASE_URL=postgresql+psycopg://qyron:qyron_password@localhost:5432/qyron`.
+
+### 2. Backend Setup
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+### 3. Frontend Setup
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173`.
+
+### 4. Docker Compose (PostgreSQL + Backend + Frontend)
+```bash
+docker compose up --build
+```
+
