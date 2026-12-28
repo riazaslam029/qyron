@@ -19,3 +19,12 @@
 </div>
 
 ---
+
+## Visual Tour
+
+### Landing Experience — *Observe. Reason. Act.*
+![QYRON Landing Page](docs/screenshots/landing.png)
+
+### Executive Intelligence Dashboard
+Real-time KPIs, system health score, 5-minute bucketed log & error telemetry, severity distribution, error categories, and explicit `LIVE UPLOAD` vs `SYNTHETIC DEMO` provenance badges.
+![QYRON Intelligence Dashboard](docs/screenshots/dashboard.png)
