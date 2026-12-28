@@ -28,3 +28,17 @@
 ### Executive Intelligence Dashboard
 Real-time KPIs, system health score, 5-minute bucketed log & error telemetry, severity distribution, error categories, and explicit `LIVE UPLOAD` vs `SYNTHETIC DEMO` provenance badges.
 ![QYRON Intelligence Dashboard](docs/screenshots/dashboard.png)
+
+### Anomaly Detection & Explainable AI Center
+Interactive Isolation Forest pipeline (`n_estimators=200`, `StandardScaler`), configurable contamination sensitivity, ground-truth evaluation metrics (`Precision`, `Recall`, `F1`, `ROC-AUC`), and per-window z-score feature attribution.
+![QYRON Anomaly Detection & Explainable AI](docs/screenshots/anomalies.png)
+
+### Incident Investigation Cockpit
+TF-IDF + DBSCAN clustered incidents (`INC-YYYY-XXXXXX`), chronological timelines, evidence-backed root cause hypotheses with confidence caveats, investigation notes, and one-click PDF/CSV exports.
+![QYRON Incident Investigation Cockpit](docs/screenshots/incident-detail.png)
+
+### Evidence-Grounded AI Investigation Assistant
+Context-bound SRE investigation Q&A backed by exact log IDs and anomaly scores. Uses `GEMINI_API_KEY` when configured on the backend, or runs deterministically offline via `qyron-evidence-engine`.
+![QYRON AI Investigation Assistant](docs/screenshots/assistant.png)
+
+---
