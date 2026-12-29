@@ -42,3 +42,15 @@ Context-bound SRE investigation Q&A backed by exact log IDs and anomaly scores. 
 ![QYRON AI Investigation Assistant](docs/screenshots/assistant.png)
 
 ---
+
+## Problem Statement
+
+Modern distributed applications emit thousands of heterogeneous log lines per minute across gateways, workers, authentication services, and databases. Static keyword rules either flood on-call engineers with repetitive alerts or miss multi-dimensional degradations—such as latency spikes paired with subtle error-rate drift and template collapse.
+
+## How QYRON Solves It
+
+1. **Observe (Smart Ingestion & Normalization)**: Parses CSV, JSON, JSONL, TXT, and standard `.log` / Apache streams; extracts timestamps, latencies, HTTP status codes, and source IPs; normalizes variable tokens (`<UUID>`, `<IP>`, `<HEX>`, `<NUM>`) into structural templates; and flags duplicate fingerprints.
+2. **Reason (Isolation Forest + XAI)**: Aggregates logs into adaptive time windows, extracts 10 quantitative telemetry features, and runs `IsolationForest` alongside baseline z-score explainability (`σ` deviations, median shifts, representative logs, and honest sample-size caveats).
+3. **Act (DBSCAN Clustering & Triage)**: Vectorizes anomalous log templates using `TfidfVectorizer` + normalized temporal distance and clusters related errors with `DBSCAN` into deduplicated incidents with timelines, working hypotheses, investigation notes, AI Q&A, and PDF/CSV reports.
+
+---
