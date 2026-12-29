@@ -73,3 +73,26 @@ flowchart LR
 ```
 
 ---
+
+## Machine Learning & Explainable AI Methodology
+
+### Engineered Time-Window Features
+
+| Feature | Description | Operational Signal |
+| :--- | :--- | :--- |
+| `log_count` | Total log events per window | Traffic surges or silent drops |
+| `error_count` | `ERROR` + `CRITICAL` count | Absolute failure volume |
+| `warn_count` | `WARN` count | Early degradation pressure |
+| `error_rate` | Errors divided by window volume | Failure ratio independent of traffic |
+| `warn_rate` | Warnings divided by window volume | Pre-failure warning saturation |
+| `unique_template_ratio` | Distinct normalized templates / total logs | Collapses during repetitive error storms |
+| `repeat_pattern_max` | Highest frequency of a single error template | Detects tight retry/crash loops |
+| `mean_interarrival_sec` | Mean gap between consecutive events | Captures tight burstiness |
+| `p95_latency_ms` | 95th percentile extracted latency | Isolates tail-latency spikes |
+| `severity_entropy` | Shannon entropy across severity levels | Measures distribution shift |
+
+### Model Guarantees & Honest Boundaries
+- **No Fabricated Accuracy**: Unsupervised `IsolationForest` scores reflect statistical deviation from the observed dataset's own baseline. When datasets do not include ground-truth `is_anomaly` labels, QYRON explicitly reports `evaluation_metrics: null` rather than inventing accuracy numbers.
+- **No Speculative Facts**: XAI explanations and incident hypotheses always separate observed log IDs and `σ` shifts from unconfirmed root-cause possibilities and list telemetry limitations.
+
+---
