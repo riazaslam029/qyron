@@ -54,3 +54,22 @@ Modern distributed applications emit thousands of heterogeneous log lines per mi
 3. **Act (DBSCAN Clustering & Triage)**: Vectorizes anomalous log templates using `TfidfVectorizer` + normalized temporal distance and clusters related errors with `DBSCAN` into deduplicated incidents with timelines, working hypotheses, investigation notes, AI Q&A, and PDF/CSV reports.
 
 ---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React 19 + Vite + TypeScript UI<br/>(Tailwind CSS v4, Recharts, Framer Motion)"] -->|JWT + REST| API["FastAPI Backend"]
+    API --> VAL["File & Payload Validators<br/>(Size, Ext, Binary Signature Checks)"]
+    VAL --> PARSER["Smart Log Parser & Deduplicator"]
+    PARSER --> DB[("PostgreSQL / SQLite<br/>(SQLAlchemy + Alembic)")]
+    DB --> PREP["Pandas Time-Window Feature Engineering<br/>(10 Telemetry Features)"]
+    PREP --> IF["Scikit-learn Isolation Forest + XAI<br/>(Z-Score & Baseline Attribution)"]
+    IF --> DBSCAN["TF-IDF + Temporal DBSCAN<br/>Incident Clustering"]
+    DBSCAN --> DB
+    DB --> REP["ReportLab PDF & CSV Exporter"]
+    DB --> AST["Evidence-Grounded Assistant"]
+    AST -->|Optional Backend Env Key| GEMINI["Google Gemini API"]
+```
+
+---
