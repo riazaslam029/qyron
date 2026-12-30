@@ -105,3 +105,36 @@ flowchart LR
 - **Secret Hygiene**: `JWT_SECRET_KEY`, `DATABASE_URL`, and optional `GEMINI_API_KEY` are loaded exclusively from environment variables and never exposed to client responses.
 
 ---
+
+## Project Structure
+
+```text
+qyron/
+├── backend/
+│   ├── alembic/                 # Database migrations
+│   ├── app/
+│   │   ├── api/                 # Domain routers (auth, logs, ml, incidents, assistant, reports, demo, settings)
+│   │   ├── core/                # Config, SQLAlchemy engine, bcrypt/JWT, rate limiter, exception handlers
+│   │   ├── ml/                  # Preprocessor, Isolation Forest, XAI explainer, TF-IDF + DBSCAN clustering
+│   │   ├── models/              # ORM models
+│   │   ├── schemas/             # Pydantic v2 contracts
+│   │   ├── services/            # Log parser, incident orchestration, assistant, PDF/CSV reports, demo data
+│   │   └── utils/               # File & security validators
+│   ├── sample_data/             # Realistic CSV, JSON, LOG, and labeled benchmark datasets
+│   ├── tests/                   # Unit & integration pytest suite
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── public/favicon.svg       # Custom geometric QYRON favicon
+│   ├── src/
+│   │   ├── components/          # QyronLogo, AppShell (with Cmd+K palette), UI primitives
+│   │   ├── lib/                 # Typed API client, auth context, formatters, TS types
+│   │   └── pages/               # Landing, Auth, Dashboard, Log Explorer, Anomaly Center, Incidents, Detail, Assistant, Reports, Settings
+│   ├── Dockerfile
+│   └── package.json
+├── docs/screenshots/            # Verified UI screenshots
+├── docker-compose.yml
+└── .env.example
+```
+
+---
