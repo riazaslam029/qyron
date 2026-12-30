@@ -138,3 +138,52 @@ qyron/
 ```
 
 ---
+
+## Sample Datasets & Demo Sandbox
+
+Included in `backend/sample_data/`:
+- [production_app.log](backend/sample_data/production_app.log) — Multi-service server logs with a PostgreSQL pool exhaustion cascade
+- [api_gateway.json](backend/sample_data/api_gateway.json) — Structured JSON gateway logs with upstream 504 latency spikes
+- [labeled_benchmark.csv](backend/sample_data/labeled_benchmark.csv) — Labeled authentication brute-force dataset (`is_anomaly` column) for computing real Precision/Recall/F1/ROC-AUC
+
+In-app **Demo Sandbox** scenarios (`POST /api/demo/load`):
+- `all` (Full Production Suite), `normal`, `db_errors`, `auth_failures`, `api_latency`, `app_exceptions` — all transparently labeled `SYNTHETIC DEMO`.
+
+---
+
+## Installation & Running Locally
+
+### 1. Environment Configuration
+```bash
+cp .env.example backend/.env
+```
+Local development defaults to SQLite (`sqlite:///./qyron.db`) for zero-setup startup. For PostgreSQL, set:
+```env
+DATABASE_URL=postgresql+psycopg://qyron:qyron_password@localhost:5432/qyron
+```
+
+### 2. Backend Setup
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+### 3. Frontend Setup
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173`.
+
+### 4. Docker Compose (PostgreSQL + Backend + Frontend)
+```bash
+docker compose up --build
+```
+
+---
