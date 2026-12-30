@@ -96,3 +96,12 @@ flowchart LR
 - **No Speculative Facts**: XAI explanations and incident hypotheses always separate observed log IDs and `σ` shifts from unconfirmed root-cause possibilities and list telemetry limitations.
 
 ---
+
+## Database Schema & Security Controls
+
+- **Multi-Tenant Isolation**: Every table (`log_batches`, `log_entries`, `ml_runs`, `anomalies`, `incidents`, `assistant_messages`) is strictly scoped by `user_id` enforced on the server via JWT bearer authentication.
+- **Safe Ingestion**: Rejects executables (`MZ`, `\x7fELF`), archives, PDFs, binary null bytes, and payloads exceeding `MAX_UPLOAD_SIZE_MB` (default 10 MB). Uploaded log content is never executed.
+- **API Reliability**: Pydantic v2 validation, centralized exception envelopes, structured stdout logging, and in-memory sliding-window IP rate limiting.
+- **Secret Hygiene**: `JWT_SECRET_KEY`, `DATABASE_URL`, and optional `GEMINI_API_KEY` are loaded exclusively from environment variables and never exposed to client responses.
+
+---
