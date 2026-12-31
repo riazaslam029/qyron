@@ -187,3 +187,26 @@ docker compose up --build
 ```
 
 ---
+
+## Key API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Database connectivity & Gemini configuration status |
+| `POST` | `/api/auth/register` | Create isolated user workspace & return JWT |
+| `POST` | `/api/auth/login` | Authenticate user & return JWT |
+| `POST` | `/api/logs/upload` | Validate, parse, deduplicate & auto-run ML pipeline |
+| `GET` | `/api/logs` | Search, multi-facet filter, and paginate ingested logs |
+| `POST` | `/api/ml/analyze` | Train/score Isolation Forest & run DBSCAN clustering |
+| `GET` | `/api/ml/runs` | List ML runs with baseline stats & ground-truth metrics |
+| `GET` | `/api/ml/anomalies` | List anomalous windows with XAI feature contributions |
+| `GET` | `/api/incidents` | Filter and list grouped incidents |
+| `GET` | `/api/incidents/{id}` | Full incident detail, timeline, logs, hypotheses, notes |
+| `PATCH` | `/api/incidents/{id}` | Update status (`New`, `Investigating`, `Resolved`, `False Positive`) |
+| `POST` | `/api/incidents/{id}/notes` | Add investigation note |
+| `POST` | `/api/assistant/query` | Ask evidence-grounded investigation assistant |
+| `GET` | `/api/reports/incidents/{id}/pdf` | Download incident PDF report |
+| `GET` | `/api/reports/incidents/{id}/csv` | Download incident evidence CSV |
+| `POST` | `/api/demo/load` | Load synthetic demo scenario |
+
+---
