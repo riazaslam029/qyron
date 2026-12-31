@@ -226,3 +226,8 @@ npm run build
 ```
 
 ---
+
+## Limitations & Future Improvements
+
+- **Current Limitations**: Unsupervised anomaly scoring depends on the uploaded dataset's internal baseline; compact uploads with fewer than 3 time windows fall back to rule-based scoring; and log lines alone cannot observe host-level CPU/memory/DB lock metrics without external infrastructure telemetry.
+- **Planned Improvements**: Real-time OpenTelemetry/Syslog stream ingestion, cross-batch historical baseline persistence, Slack/PagerDuty alert webhooks, and distributed trace ID correlation.
