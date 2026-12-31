@@ -210,3 +210,19 @@ docker compose up --build
 | `POST` | `/api/demo/load` | Load synthetic demo scenario |
 
 ---
+
+## Testing
+
+Run the automated backend unit & integration test suite:
+```bash
+cd backend
+pytest -v
+```
+
+Type-check and build the frontend production bundle:
+```bash
+cd frontend
+npm run build
+```
+
+---
